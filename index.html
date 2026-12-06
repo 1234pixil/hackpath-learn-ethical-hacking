@@ -154,12 +154,43 @@ const LANGTIPS={JavaScript:"Your repos use JavaScript. Watch for XSS from innerH
 const LABS=[["OWASP Juice Shop","https://owasp.org/www-project-juice-shop/"],["PortSwigger Web Security Academy","https://portswigger.net/web-security"],["OverTheWire wargames","https://overthewire.org/wargames/"],["TryHackMe","https://tryhackme.com/"],["picoCTF","https://picoctf.org/"],["Hack The Box Academy","https://academy.hackthebox.com/"]];
 
 /* ---------- State ---------- */
-const S={user:null,guest:false,langs:[],data:null,test:null,quiz:null};
+const S={user:null,guest:false,langs:[],data:null,test:null,quiz:null,token:null,gistId:null,sync:"local"};
+const GF="hackpath-progress.json";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const key=()=>"hackpath:"+(S.user?S.user.login:"guest");
 function load(){try{const r=localStorage.getItem(key());return r?JSON.parse(r):null}catch(e){return null}}
-function save(){try{localStorage.setItem(key(),JSON.stringify(S.data))}catch(e){}}
+function gh(path,opts){opts=opts||{};return fetch("https://api.github.com"+path,{method:opts.method||"GET",body:opts.body,headers:{Authorization:"Bearer "+S.token,Accept:"application/vnd.github+json","Content-Type":"application/json"}})}
+async function cloudLoad(){
+  if(!S.token)return;
+  try{
+    const r=await gh("/gists?per_page=100");
+    if(r.status===403||r.status===404){S.sync="noscope";return}
+    if(!r.ok){S.sync="error";return}
+    const g=(await r.json()).find(x=>x.files&&x.files[GF]);
+    if(g){
+      S.gistId=g.id;
+      const d=await gh("/gists/"+g.id);
+      if(d.ok){const j=await d.json();const f=j.files[GF];if(f&&f.content){const c=JSON.parse(f.content);if(c&&c.topics){S.data=c}}}
+    }
+    S.sync="synced";
+  }catch(e){S.sync="error"}
+}
+let pushing=false,again=false;
+async function cloudSave(){
+  if(!S.token||S.sync==="noscope")return;
+  if(pushing){again=true;return}
+  pushing=true;
+  try{
+    const body=JSON.stringify({description:"HackPath progress (private)",public:false,files:{[GF]:{content:JSON.stringify(S.data)}}});
+    const r=S.gistId?await gh("/gists/"+S.gistId,{method:"PATCH",body}):await gh("/gists",{method:"POST",body});
+    if(r.ok){const j=await r.json();S.gistId=j.id;S.sync="synced"}
+    else if(r.status===403||r.status===404){S.sync="noscope"}else S.sync="error";
+  }catch(e){S.sync="error"}
+  pushing=false;renderWho();
+  if(again){again=false;cloudSave()}
+}
+function save(){try{localStorage.setItem(key(),JSON.stringify(S.data))}catch(e){}cloudSave()}
 function fresh(){return{tested:false,topics:{},done:{},missed:[]}}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function level(m){return m<34?"Beginner":m<67?"Intermediate":"Advanced"}
@@ -169,8 +200,9 @@ function avg(){const v=T.map(t=>(S.data.topics[t.id]||{}).mastery||0);return Mat
 function renderWho(){
   const w=$("#who");
   if(!S.data){w.innerHTML="";return}
-  w.innerHTML=`<span>${esc(S.guest?"Guest":"@"+S.user.login)}</span><button class="btn ghost" id="out">Sign out</button>`;
-  $("#out").onclick=()=>{S.user=null;S.guest=false;S.data=null;S.langs=[];S.test=null;S.quiz=null;renderWho();viewLogin()};
+  const st=S.guest?"Saved on this device":S.sync==="synced"?"Synced to GitHub":S.sync==="noscope"?"Device only: token needs gist scope":S.sync==="error"?"GitHub sync failed, saved on device":"Saved on this device";
+  w.innerHTML=`<span title="${esc(st)}">${esc(S.guest?"Guest":"@"+S.user.login)} · <span class="small">${esc(st)}</span></span><button class="btn ghost" id="out">Sign out</button>`;
+  $("#out").onclick=()=>{S.user=null;S.guest=false;S.token=null;S.gistId=null;S.sync="local";S.data=null;S.langs=[];S.test=null;S.quiz=null;renderWho();viewLogin()};
 }
 
 /* ---------- Login ---------- */
@@ -182,11 +214,11 @@ function viewLogin(msg){
   </div>
   <div class="card">
     <h3>Sign in with a GitHub personal access token</h3>
-    <p class="small muted">Used to confirm who you are and to read your public repositories so tips match the languages you code in. Your progress is saved under your username.</p>
+    <p class="small muted">Used to confirm who you are and to read your public repositories so tips match the languages you code in. Your progress is saved to your GitHub account.</p>
     <form id="f" autocomplete="off">
       <label for="tok">Personal access token</label>
-      <input id="tok" type="password" placeholder="github_pat_… or ghp_…" spellcheck="false" autocomplete="off">
-      <div class="note">Create a fine-grained token with <b>no permissions</b> and public repository access only: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>. The token stays in memory for this visit and is never saved.</div>
+      <input id="tok" type="password" placeholder="ghp_…" spellcheck="false" autocomplete="off">
+      <div class="note">Create a <b>classic</b> token with only the <b>gist</b> scope: <a href="https://github.com/settings/tokens/new?scopes=gist&description=HackPath" target="_blank" rel="noopener">github.com/settings/tokens/new</a>. Your progress is saved to a private gist in your account, so it follows you to any device. The gist scope cannot touch your repositories. The token stays in memory for this visit and is never stored. Without the gist scope, progress saves on this device only.</div>
       <div class="row"><button class="btn" id="go" type="submit">Sign in</button><button class="btn ghost" id="guest" type="button">Continue as guest</button></div>
       <div class="err" id="err" role="alert">${msg?esc(msg):""}</div>
     </form>
@@ -210,16 +242,17 @@ function viewLogin(msg){
         if(rr.ok){const repos=await rr.json();const c={};repos.forEach(x=>{if(x.language&&!x.fork)c[x.language]=(c[x.language]||0)+1});langs=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
       }catch(e){}
       $("#tok").value="";
-      start({login:u.login,name:u.name},false,langs);
+      start({login:u.login,name:u.name},false,langs,tok);
     }catch(e){
       $("#go").disabled=false;$("#go").textContent="Sign in";
       $("#err").textContent=(e instanceof TypeError)?"This page cannot reach GitHub from here (the viewer blocks outside requests). Download the file and open it from your computer to sign in with GitHub, or continue as guest.":e.message;
     }
   };
 }
-function start(user,guest,langs){
-  S.user=user;S.guest=guest;S.langs=langs||[];
+async function start(user,guest,langs,tok){
+  S.user=user;S.guest=guest;S.langs=langs||[];S.token=tok||null;S.sync="local";
   S.data=load()||fresh();
+  if(tok){$("#go").textContent="Loading your progress…";await cloudLoad();try{localStorage.setItem(key(),JSON.stringify(S.data))}catch(e){}}
   renderWho();
   S.data.tested?viewDash():viewIntro();
 }
