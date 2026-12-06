@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HackPath</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one centered column (max 760px); a top bar, then one view at a time. */
+:root{--bg:#f2f4f7;--surface:#fff;--ink:#14202b;--muted:#5b6876;--accent:#c2410c;--line:#d5dbe3;--good:#1a7f4b;--bad:#b42318;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--sans:"IBM Plex Sans",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e141b;--surface:#151d27;--ink:#e6ebf1;--muted:#93a1b1;--accent:#ff9a5c;--line:#26323f;--good:#4cc38a;--bad:#ff7b72;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e141b;--surface:#151d27;--ink:#e6ebf1;--muted:#93a1b1;--accent:#ff9a5c;--line:#26323f;--good:#4cc38a;--bad:#ff7b72;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}
+h1,h2,h3{font-family:var(--mono);text-wrap:balance;line-height:1.2;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.logo{font-family:var(--mono);font-weight:700;font-size:18px;letter-spacing:-.02em}.logo b{color:var(--accent)}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;margin-bottom:16px}
+.card h2{font-size:20px;margin-bottom:8px}.card h3{font-size:16px;margin-bottom:6px}
+.muted{color:var(--muted)}.small{font-size:14px}
+.btn{font:600 15px var(--sans);background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 16px;cursor:pointer}
+:root[data-theme="dark"] .btn{color:#1a1006}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#1a1006}}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,.opt:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=password],input[type=text]{width:100%;font:15px var(--mono);padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.note{border-left:3px solid var(--accent);padding:8px 12px;background:var(--bg);font-size:14px;margin:12px 0}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+a{color:var(--accent)}
+</style>
+<header class="bar">
+  <div class="logo">hack<b>path</b></div>
+  <div class="who" id="who"></div>
+</header>
+<main class="wrap" id="app" aria-live="polite"></main>
+
+<style>
+.opt{display:block;width:100%;text-align:left;font:15px/1.4 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-top:8px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0 16px}.prog>i{display:block;height:100%;background:var(--accent)}
+.tag{font:700 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.why{margin-top:12px;font-size:14px;padding:10px 12px;border-radius:6px;background:var(--bg)}
+.topic{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.topic:first-of-type{border-top:0}
+.topic .meter{grid-column:1/-1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.topic .meter i{display:block;height:100%;background:var(--accent)}
+.pill{font:700 12px var(--mono);padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.done{color:var(--good);border-color:var(--good)}
+.lesson p{max-width:65ch}.lesson ul{padding-left:20px;max-width:65ch}
+.lab{border:1px dashed var(--line);border-radius:6px;padding:10px 12px;font-size:14px;margin-top:12px}
+.big{font:700 40px var(--mono);font-variant-numeric:tabular-nums;color:var(--accent)}
+</style>
+
+<script>
+"use strict";
+/* ---------- Curriculum ---------- */
+const Q=(q,o,a,why,d)=>({q,o,a,why,d});
+const T=[
+{id:"ethics",name:"Law, ethics and scope",blurb:"The rules that separate security testing from crime.",
+ lessons:[
+ {title:"Authorization comes first",p:["Hacking is only ethical when the owner of the system has given you permission. Without that, the same actions are illegal, however good your intentions. Laws such as the UK Computer Misuse Act and the US Computer Fraud and Abuse Act do not care that you were curious or did no damage.","Professionals work from a written scope: which systems, which techniques, which dates. Anything outside it is off limits, even if it looks vulnerable."],pts:["Get written permission before testing anything you do not own.","Stay inside the scope document.","Practice only on systems built for it: your own lab, CTFs and training sites."],lab:"Safe practice: set up a free virtual machine such as OWASP Juice Shop or DVWA on your own computer and test only that."},
+ {title:"Scope, disclosure and safe harbour",p:["Real engagements use rules of engagement: scope, testing windows, escalation contacts and what to do if you find something serious. If you spot a weakness next to your scope, stop and ask the client to extend it in writing.","When you find a bug in a program with a disclosure policy, report it privately and follow its safe-harbour terms. Prove the issue with the least access possible. Never keep, copy or publish real user data."],pts:["Minimal proof beats maximum access.","Report privately; allow time to fix.","Bug bounty 'out of scope' means do not test it."],lab:"Read the disclosure policy of a public bug bounty programme (HackerOne or Bugcrowd) and list what it allows and forbids."}],
+ test:[Q("What makes security testing legal and ethical?",["Written authorization from the system owner","Using a VPN","The system looks poorly protected","Testing only at night"],0,"Permission from the owner is the line between testing and breaking in.",1),
+  Q("Your scope is 10.0.1.0/24. You notice 10.0.2.15 is reachable and looks weak. What now?",["Test it quickly since it is nearby","Leave it alone and ask the client to confirm scope in writing","Test it but say nothing","Post about it online"],1,"Anything outside written scope is unauthorised, however tempting.",2),
+  Q("You find a serious bug on a site with a disclosure policy. Best next step?",["Post it publicly","Report privately under the policy, using the least access needed","Download customer data as proof","Ask for payment before telling them"],1,"Private, minimal, policy-following reports protect users and you.",3)],
+ practice:[Q("Which document defines what a tester may and may not touch?",["Rules of engagement and scope","A network diagram","A press release","The firewall log"],0,"Scope and rules of engagement set the limits in writing."),
+  Q("Why avoid viewing real customer data when proving a bug?",["It is slow","It adds privacy harm and legal risk without adding proof","Customers dislike screenshots","It crashes the server"],1,"A harmless proof such as your own test account is enough."),
+  Q("A bounty programme lists a system as out of scope. You should:",["Test carefully anyway","Not test it; it would be unauthorised","Test it only on weekends","Ask other researchers to do it"],1,"Out of scope means no permission, so no testing.")]},
+{id:"net",name:"Networking basics",blurb:"IP, ports, DNS and HTTP: what you are actually attacking or defending.",
+ lessons:[
+ {title:"How computers talk",p:["Every device on a network has an IP address. A port number picks the service on that device, such as 443 for secure web traffic or 22 for SSH. DNS turns names like example.com into IP addresses.","A web request is HTTP carried over TCP. Your browser asks, the server replies with a status code (200 means OK, 404 not found, 500 server error) and content."],pts:["IP finds the machine, the port finds the service.","DNS maps names to IPs.","HTTPS is HTTP wrapped in TLS encryption."],lab:"Safe practice: run nslookup or dig on a domain, then open your browser developer tools Network tab and watch a page load."},
+ {title:"Packets, handshakes and the wire",p:["TCP sets up a connection with a three-way handshake: SYN, SYN-ACK, ACK. Many scans and attacks rely on how hosts answer these first packets. NAT lets a private network share one public address, which is why internal hosts are not directly reachable.","Packet capture tools such as Wireshark show what really crosses the network. Defenders use them to spot odd traffic. Unencrypted protocols like plain HTTP or FTP expose everything to anyone on the path."],pts:["Handshake: SYN, SYN-ACK, ACK.","ARP resolves IPs to MAC addresses on a local network.","Encryption in transit stops passive eavesdropping."],lab:"Safe practice: capture your own traffic in Wireshark, filter on dns, and identify a query and its response."}],
+ test:[Q("Which protocol turns a domain name into an IP address?",["DNS","DHCP","SMTP","ARP"],0,"DNS is the internet's phone book.",1),
+  Q("Which port does HTTPS use by default?",["80","443","22","3389"],1,"443 is HTTPS; 80 is plain HTTP.",2),
+  Q("What is the order of the TCP three-way handshake?",["SYN, SYN-ACK, ACK","SYN, ACK, FIN","ACK, SYN, SYN-ACK","SYN-ACK, SYN, ACK"],0,"The client sends SYN, the server answers SYN-ACK, the client finishes with ACK.",3)],
+ practice:[Q("Which OSI layer does IP belong to?",["Network","Transport","Application","Data link"],0,"IP is layer 3, the network layer."),
+  Q("A rule says: deny all inbound except port 443. What gets through?",["Only HTTPS traffic","All web traffic","Only SSH","Nothing at all"],0,"Everything inbound is blocked except connections to port 443."),
+  Q("Why do defenders use Wireshark?",["To see the actual packets on the wire","To write malware","To reset passwords","To compress files"],0,"Seeing real traffic reveals what is happening, not what you assume.")]},
+{id:"linux",name:"Linux and the command line",blurb:"Most servers and security tools live here.",
+ lessons:[
+ {title:"Getting around a shell",p:["Most servers run Linux, and most security tools run from a terminal. Learn a handful of commands: ls lists files, cd changes directory, cat prints a file, grep searches text, whoami shows your user.","Files have permissions for owner, group and others. Read, write and execute are the three rights. Running as root gives unlimited power, so you should use it rarely."],pts:["ls, cd, cat, grep, whoami, pwd.","chmod changes permissions; chown changes owner.","Prefer a normal user and use sudo only when needed."],lab:"Safe practice: try the OverTheWire 'Bandit' wargame, which teaches the shell level by level."},
+ {title:"Pipes, permissions and privilege",p:["Pipes chain commands: output of one becomes input of the next. For example, grep 404 access.log | wc -l counts matching lines. Redirects send output to files: > overwrites and >> appends.","Numeric permissions such as 600 mean owner read/write and nothing for anyone else. Misconfigured permissions, SUID binaries and sudo rules are classic privilege escalation paths, so defenders audit them regularly."],pts:["Pipes build powerful one-liners.","Least privilege applies to files and users.","Audit sudo rules and world-writable files."],lab:"Safe practice: on your own VM run find / -perm -4000 2>/dev/null and research why each result needs SUID."}],
+ test:[Q("Which command lists the files in a directory?",["ls","cd","rm","pwd"],0,"ls lists directory contents.",1),
+  Q("What does chmod 600 notes.txt do?",["Owner can read and write; nobody else has access","Everyone can read","Makes it executable","Deletes it"],0,"6 is read+write for the owner; the two zeros remove access for group and others.",2),
+  Q("What does: cat access.log | grep 404 | wc -l print?",["The number of lines containing 404","The 404 lines themselves","The file size","Nothing"],0,"cat prints, grep filters, wc -l counts the lines.",3)],
+ practice:[Q("Which command shows the user you are logged in as?",["whoami","ls","pipe","grep"],0,"whoami prints the current username."),
+  Q("Why is running everything as root risky?",["Any mistake or exploit gets full system power","It is slower","It uses more memory","It disables networking"],0,"Root has no limits, so errors and attacks have no limits either."),
+  Q("What is the difference between > and >> in a shell?",["> overwrites a file, >> appends","> appends, >> overwrites","They are identical","> deletes the file"],0,"A single > replaces file contents; >> adds to the end.")]},
+{id:"web",name:"Web application security",blurb:"XSS, SQL injection, access control: where most real-world bugs live.",
+ lessons:[
+ {title:"Why websites get broken",p:["Most web bugs come from trusting user input. Cross-site scripting (XSS) happens when a site puts your input into a page without escaping it, so the browser runs it as code. SQL injection happens when input is glued into a database query instead of being passed as data.","The fix is consistent: never trust input, escape output for its context, and use parameterised queries. Always check on the server who is allowed to see what."],pts:["XSS: unescaped output runs as script in the victim's browser.","SQL injection: input changes the meaning of a query.","Fix with escaping, parameterised queries and server-side checks."],lab:"Safe practice: PortSwigger Web Security Academy and OWASP Juice Shop are free, legal targets built for this."},
+ {title:"Access control, sessions and the OWASP Top 10",p:["Broken access control tops the OWASP Top 10. An IDOR (insecure direct object reference) lets you read /invoice/1002 simply by changing the number, because the server never checks that invoice belongs to you. CSRF tricks a logged-in browser into sending a request the user never intended.","Defences include server-side authorisation on every request, SameSite cookies, anti-CSRF tokens, and a Content-Security-Policy header to limit the damage of any XSS that slips through."],pts:["Authorise every request on the server.","SameSite cookies and CSRF tokens stop forged requests.","CSP limits what injected script can do."],lab:"Safe practice: in Juice Shop, find an IDOR by changing a basket ID in your own session, then write how you would fix it."}],
+ test:[Q("Which attack injects malicious JavaScript into pages other users view?",["Cross-site scripting (XSS)","SQL injection","Denial of service","ARP spoofing"],0,"XSS makes the victim's browser run attacker-supplied script.",1),
+  Q("What is the best primary defence against SQL injection?",["Parameterised queries","Hiding error messages only","Blocking the word SELECT","Using longer passwords"],0,"Passing input as data, never as query text, removes the root cause.",2),
+  Q("What is an IDOR?",["Accessing another user's object by changing an ID because ownership is not checked","A type of malware","A weak password","A firewall setting"],0,"The server trusted the identifier instead of checking permissions.",3)],
+ practice:[Q("What does CSRF do?",["Makes a logged-in browser send a request the user did not intend","Steals the database","Cracks hashes","Scans ports"],0,"It abuses the browser automatically sending cookies."),
+  Q("Which response header helps limit the impact of XSS?",["Content-Security-Policy","Content-Length","Accept-Language","Date"],0,"CSP restricts where scripts may load from and run."),
+  Q("Why must validation happen on the server and not only in the browser?",["Attackers can bypass browser-side checks","Browsers cannot run JavaScript","Servers are faster","It is a legal requirement"],0,"Anyone can send requests without using your page at all.")]},
+{id:"crypto",name:"Cryptography and passwords",blurb:"Hashing, encryption, TLS and why password storage matters.",
+ lessons:[
+ {title:"Hashing, encryption and passwords",p:["Encryption is reversible with a key. Hashing is one-way: you can check a password against a hash but not turn the hash back into the password. Sites should never store passwords in plain text or with fast hashes like MD5.","Good practice is a slow, salted hash such as bcrypt or Argon2. A salt is a random value added per user so identical passwords produce different hashes."],pts:["Hash passwords, never encrypt or store them plainly.","Use bcrypt or Argon2 with a unique salt.","Long, unique passwords in a password manager beat clever ones."],lab:"Safe practice: hash the same word with and without a salt in Python's hashlib on your own machine and compare."},
+ {title:"TLS, keys and multi-factor authentication",p:["TLS gives you encryption in transit and lets your browser confirm it is talking to the real server using certificates. Public-key cryptography uses a key pair: you sign with your private key and others verify with your public key.","Even strong passwords leak in breaches. Multi-factor authentication adds a second proof, and passkeys or hardware keys resist phishing as well."],pts:["Certificates prove server identity.","Private keys never leave their owner.","Prefer passkeys or hardware keys over SMS codes."],lab:"Safe practice: inspect a site's certificate chain in your browser, then check your own accounts at haveibeenpwned.com."}],
+ test:[Q("What is the safest way for a site to store passwords?",["A salted slow hash such as bcrypt or Argon2","Plain text","Base64","Unsalted MD5"],0,"Slow, salted hashes make mass cracking expensive.",1),
+  Q("What does TLS provide?",["Encryption in transit and server authentication","Protection from all malware","Faster downloads","Password recovery"],0,"TLS protects data on the wire and helps prove who you are talking to.",2),
+  Q("Why use a unique salt for each password?",["It defeats precomputed tables and hides identical passwords","It makes hashes shorter","It encrypts the hash","It speeds up logins"],0,"Attackers cannot reuse one table across all users.",3)],
+ practice:[Q("How does hashing differ from encryption?",["Hashing is one-way; encryption can be reversed with a key","They are the same","Hashing needs two keys","Encryption cannot be reversed"],0,"You verify a hash by recomputing it, not by decrypting it."),
+  Q("With public-key signatures, you sign a message using:",["Your private key","Your public key","The recipient's private key","Your password hash"],0,"Only the private key can create a signature that your public key verifies."),
+  Q("Why does MFA help after a password leak?",["The attacker also needs the second factor","It deletes the leaked password","It encrypts the breach","It hides your username"],0,"A stolen password alone is no longer enough.")]},
+{id:"social",name:"Social engineering",blurb:"People are the most attacked layer. Learn the patterns.",
+ lessons:[
+ {title:"How phishing works",p:["Social engineering manipulates people instead of software. Phishing emails create urgency or fear to push you into clicking a link or giving up credentials. Pretexting invents a believable story, such as a caller claiming to be IT support.","Warning signs include unexpected urgency, mismatched sender addresses, lookalike domains such as paypa1.com and requests for passwords or codes."],pts:["Slow down when a message pushes urgency.","Check the real domain, not the display name.","Verify requests using a contact method you already trust."],lab:"Safe practice: take Google's free phishing quiz and study the headers of suspicious emails you have already received."},
+ {title:"Targeted attacks and defences",p:["Spear phishing uses personal details from social media or data leaks to target one person or team. Business email compromise impersonates executives to push through payments.","Technical controls help: email authentication (SPF, DKIM, DMARC), phishing-resistant MFA like passkeys, and reporting buttons. Authorised phishing simulations need written approval, a defined scope and care for staff wellbeing."],pts:["Passkeys cannot be handed to a fake site.","Payment changes need out-of-band confirmation.","Simulations are measured for learning, not blame."],lab:"Safe practice: list what an attacker could learn about you from your public profiles and tighten your privacy settings."}],
+ test:[Q("An email from 'IT' says click this link within 1 hour or lose access. Best response?",["Do not click; verify through a known channel","Click quickly to be safe","Forward to all colleagues","Reply with your password"],0,"Urgency is a classic manipulation tactic.",1),
+  Q("How does spear phishing differ from ordinary phishing?",["It is targeted using personal details","It uses no email","It only affects phones","It is harmless"],0,"Attackers research the target to make the message believable.",2),
+  Q("Which control best reduces credential theft from phishing?",["Phishing-resistant MFA such as passkeys","Longer email subject lines","Hiding the sender name","Changing passwords weekly"],0,"A passkey is bound to the real site, so a fake page cannot capture it.",3)],
+ practice:[Q("What is pretexting?",["Inventing a believable scenario to gain trust or information","Sending spam","Cracking a hash","Scanning ports"],0,"The attacker builds a story, such as a fake help-desk call."),
+  Q("Which domain is the most suspicious for a PayPal login?",["paypa1-secure.com","paypal.com","www.paypal.com","support.paypal.com"],0,"A digit 1 replacing the letter l is a lookalike trick."),
+  Q("A phishing simulation at work needs:",["Written approval and a defined scope","No notice to management","Real stolen credentials","Personal data from social media"],0,"Authorisation applies to people-focused tests too.")]},
+{id:"recon",name:"Reconnaissance and scanning",blurb:"How testers map a target before touching it.",
+ lessons:[
+ {title:"Finding out what is out there",p:["Reconnaissance means gathering information about a target. Passive recon uses public sources such as search engines, DNS records and certificate transparency logs, without sending anything to the target. This is called OSINT.","Active recon touches the target, for example scanning ports with nmap. That is only allowed with permission."],pts:["Passive = public sources only.","Active = your packets reach the target, so you need authorisation.","Open ports show which services are reachable."],lab:"Safe practice: scan only your own machine (nmap 127.0.0.1) or the scanme.nmap.org host, which the Nmap project provides for testing."},
+ {title:"Reading scan results",p:["A scan reports ports as open, closed or filtered, and often service banners and versions. Port 3306 suggests MySQL, 22 SSH, 3389 Remote Desktop. Each exposed service is attack surface.","Version banners help attackers match software to known CVEs, so defenders limit what is exposed and patch quickly. Certificate transparency logs reveal subdomains, which is why forgotten test servers often turn up."],pts:["Attack surface = everything reachable.","Match versions to CVEs, then patch.","Inventory your own assets before attackers do."],lab:"Safe practice: search crt.sh for a domain you own and list every subdomain; check each still needs to exist."}],
+ test:[Q("What does OSINT mean?",["Intelligence from publicly available sources","Operating system integrity test","Offline server inspection","Open socket interface"],0,"Open-source intelligence uses public information only.",1),
+  Q("An open port 3306 most likely indicates:",["A MySQL database service","A web server","SSH","Email"],0,"3306 is the default MySQL port.",2),
+  Q("Which is passive reconnaissance?",["Reading certificate transparency logs for a domain","Running a port scan against it","Trying default passwords","Sending crafted packets"],0,"No traffic is sent to the target itself.",3)],
+ practice:[Q("What does banner grabbing reveal?",["Service software and version","User passwords","Encryption keys","Staff names"],0,"Banners often announce what is running."),
+  Q("Why is exposing exact version numbers a minor risk?",["It helps attackers match known vulnerabilities","It slows the server","It breaks TLS","It is illegal"],0,"Attackers look up CVEs for that exact version."),
+  Q("Certificate transparency logs can help find:",["Subdomains with issued certificates","Passwords","Open ports","Email contents"],0,"Every public certificate is logged, listing hostnames.")]},
+{id:"defense",name:"Defence and hardening",blurb:"Everything attackers fear: patching, least privilege, logging.",
+ lessons:[
+ {title:"Building strong defences",p:["Most breaches use known weaknesses. Apply patches quickly, remove services you do not need, use strong unique passwords with MFA and give each account only the access it needs (least privilege).","Defence in depth means several overlapping layers, so one failure is not fatal."],pts:["Patch fast.","Least privilege everywhere.","Back up and test restoring."],lab:"Safe practice: on your own computer enable automatic updates, a password manager and MFA on your email account."},
+ {title:"Detection and response",p:["You cannot defend what you cannot see. Centralised logs, alerts on repeated failed logins and monitoring of unusual outbound traffic help catch intrusions early. CVE numbers publicly identify known flaws, and scoring systems such as CVSS help you prioritise.","When you suspect a breach, contain the affected systems, preserve evidence, then investigate and recover. Deleting logs or rebooting everything destroys the clues you need."],pts:["Log, alert, and review.","Contain first, preserve evidence.","Practise incident response before you need it."],lab:"Safe practice: run a free SIEM-style lab such as Security Onion or Wazuh on a VM and generate your own failed logins."}],
+ test:[Q("What is the most effective step against known vulnerabilities?",["Apply patches promptly","Rename the server","Hide the login page","Disable logging"],0,"Most compromises exploit flaws that already have fixes.",1),
+  Q("What does least privilege mean?",["Give each account only the access it needs","Everyone is admin","No passwords","Share one login"],0,"Smaller permissions mean smaller blast radius.",2),
+  Q("Which data best reveals brute-force login attempts?",["Authentication logs with alerts on repeated failures","Printer logs","Screen brightness","Backup size"],0,"Repeated failed logins from one source stand out in auth logs.",3)],
+ practice:[Q("What is defence in depth?",["Multiple overlapping layers of protection","One very strong firewall","Hiding the network","Removing all users"],0,"If one layer fails, others still protect you."),
+  Q("What is a CVE?",["A public identifier for a known vulnerability","A type of malware","A password policy","A network cable"],0,"CVE IDs let everyone refer to the same flaw."),
+  Q("After detecting a compromise, a sound first priority is to:",["Contain affected systems and preserve evidence","Delete the logs","Reboot everything at once","Tell nobody"],0,"Containment limits damage; evidence explains what happened.")]}
+];
+const TOPIC=Object.fromEntries(T.map(t=>[t.id,t]));
+const LANGTIPS={JavaScript:"Your repos use JavaScript. Watch for XSS from innerHTML, prototype pollution and unsafe npm dependencies.",TypeScript:"Your repos use TypeScript. Types do not stop injection: still escape output and validate input at runtime.",Python:"Your repos use Python. Study command injection, unsafe pickle or yaml loading and template injection.",PHP:"Your repos use PHP. Classic issues are SQL injection, file inclusion and unsafe uploads.",Java:"Your repos use Java. Look at insecure deserialisation, XML external entities and SQL built by string concatenation.",C:"Your repos use C. Memory safety (buffer overflows, use-after-free) is your big topic.","C++":"Your repos use C++. Memory safety (buffer overflows, use-after-free) is your big topic.",Go:"Your repos use Go. Memory bugs are rare, so focus on injection, SSRF and authorisation mistakes.",Rust:"Your repos use Rust. Memory bugs are rare, so focus on logic flaws, unsafe blocks and dependency risk.","C#":"Your repos use C#. Review deserialisation, SQL injection in raw queries and broken access control.",Ruby:"Your repos use Ruby. Review mass assignment, unsafe deserialisation and SQL built from strings.",Shell:"Your repos use shell scripts. Quoting mistakes lead to command injection."};
+const LABS=[["OWASP Juice Shop","https://owasp.org/www-project-juice-shop/"],["PortSwigger Web Security Academy","https://portswigger.net/web-security"],["OverTheWire wargames","https://overthewire.org/wargames/"],["TryHackMe","https://tryhackme.com/"],["picoCTF","https://picoctf.org/"],["Hack The Box Academy","https://academy.hackthebox.com/"]];
+
+/* ---------- State ---------- */
+const S={user:null,guest:false,langs:[],data:null,test:null,quiz:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const key=()=>"hackpath:"+(S.user?S.user.login:"guest");
+function load(){try{const r=localStorage.getItem(key());return r?JSON.parse(r):null}catch(e){return null}}
+function save(){try{localStorage.setItem(key(),JSON.stringify(S.data))}catch(e){}}
+function fresh(){return{tested:false,topics:{},done:{},missed:[]}}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function level(m){return m<34?"Beginner":m<67?"Intermediate":"Advanced"}
+function avg(){const v=T.map(t=>(S.data.topics[t.id]||{}).mastery||0);return Math.round(v.reduce((a,b)=>a+b,0)/v.length)}
+
+/* ---------- Header ---------- */
+function renderWho(){
+  const w=$("#who");
+  if(!S.data){w.innerHTML="";return}
+  w.innerHTML=`<span>${esc(S.guest?"Guest":"@"+S.user.login)}</span><button class="btn ghost" id="out">Sign out</button>`;
+  $("#out").onclick=()=>{S.user=null;S.guest=false;S.data=null;S.langs=[];S.test=null;S.quiz=null;renderWho();viewLogin()};
+}
+
+/* ---------- Login ---------- */
+function viewLogin(msg){
+  $("#app").innerHTML=`
+  <div class="card">
+    <h2>Learn ethical hacking, step by step</h2>
+    <p>Take a short placement test (24 questions). HackPath finds your weak spots, then builds lessons and practice around them. Everything runs in your browser. There is no API key and no account to create.</p>
+  </div>
+  <div class="card">
+    <h3>Sign in with a GitHub personal access token</h3>
+    <p class="small muted">Used to confirm who you are and to read your public repositories so tips match the languages you code in. Your progress is saved under your username.</p>
+    <form id="f" autocomplete="off">
+      <label for="tok">Personal access token</label>
+      <input id="tok" type="password" placeholder="github_pat_… or ghp_…" spellcheck="false" autocomplete="off">
+      <div class="note">Create a fine-grained token with <b>no permissions</b> and public repository access only: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>. The token stays in memory for this visit and is never saved.</div>
+      <div class="row"><button class="btn" id="go" type="submit">Sign in</button><button class="btn ghost" id="guest" type="button">Continue as guest</button></div>
+      <div class="err" id="err" role="alert">${msg?esc(msg):""}</div>
+    </form>
+  </div>
+  <p class="small muted">HackPath teaches defensive and authorised security skills only. Practise on your own lab machines and legal training sites.</p>`;
+  $("#guest").onclick=()=>start({login:"guest"},true);
+  $("#f").onsubmit=async e=>{
+    e.preventDefault();
+    const tok=$("#tok").value.trim();
+    if(!tok){$("#err").textContent="Paste your token first.";return}
+    $("#go").disabled=true;$("#go").textContent="Checking…";$("#err").textContent="";
+    try{
+      const h={Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"};
+      const r=await fetch("https://api.github.com/user",{headers:h});
+      if(r.status===401){throw new Error("GitHub rejected this token. Check it was copied in full and has not expired.")}
+      if(!r.ok){throw new Error("GitHub returned an error ("+r.status+"). Try again in a moment.")}
+      const u=await r.json();
+      let langs=[];
+      try{
+        const rr=await fetch("https://api.github.com/users/"+encodeURIComponent(u.login)+"/repos?per_page=100&sort=pushed");
+        if(rr.ok){const repos=await rr.json();const c={};repos.forEach(x=>{if(x.language&&!x.fork)c[x.language]=(c[x.language]||0)+1});langs=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+      }catch(e){}
+      $("#tok").value="";
+      start({login:u.login,name:u.name},false,langs);
+    }catch(e){
+      $("#go").disabled=false;$("#go").textContent="Sign in";
+      $("#err").textContent=(e instanceof TypeError)?"This page cannot reach GitHub from here (the viewer blocks outside requests). Download the file and open it from your computer to sign in with GitHub, or continue as guest.":e.message;
+    }
+  };
+}
+function start(user,guest,langs){
+  S.user=user;S.guest=guest;S.langs=langs||[];
+  S.data=load()||fresh();
+  renderWho();
+  S.data.tested?viewDash():viewIntro();
+}
+
+/* ---------- Placement test ---------- */
+function viewIntro(){
+  $("#app").innerHTML=`<div class="card"><h2>Placement test</h2>
+  <p>24 multiple-choice questions across 8 topics, from easy to hard. Pick "I don't know" instead of guessing: it gives a cleaner picture and a better plan. Nobody is graded; this only shapes your lessons.</p>
+  <div class="row"><button class="btn" id="b">Start the test</button></div></div>`;
+  $("#b").onclick=()=>{
+    const items=[];T.forEach(t=>t.test.forEach((q,i)=>items.push({t:t.id,i})));
+    S.test={items:shuffle(items),pos:0,res:[]};viewTestQ();
+  };
+}
+function optionsHTML(q,order){return order.map((oi,k)=>`<button class="opt" data-k="${k}" data-oi="${oi}">${esc(q.o[oi])}</button>`).join("")}
+function viewTestQ(){
+  const s=S.test;
+  if(s.pos>=s.items.length)return finishTest();
+  const it=s.items[s.pos],q=TOPIC[it.t].test[it.i];
+  const order=shuffle(q.o.map((_,i)=>i));
+  $("#app").innerHTML=`<div class="card"><div class="tag">Question ${s.pos+1} of ${s.items.length}</div>
+  <div class="prog"><i style="width:${s.pos/s.items.length*100}%"></i></div>
+  <h3 style="font-size:18px;line-height:1.4">${esc(q.q)}</h3>
+  <div id="opts">${optionsHTML(q,order)}<button class="opt" data-oi="-1" style="color:var(--muted)">I don't know</button></div></div>`;
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const oi=+b.dataset.oi;s.res.push({t:it.t,i:it.i,ok:oi===q.a,d:q.d});s.pos++;viewTestQ();
+  });
+}
+function finishTest(){
+  const agg={};
+  S.test.res.forEach(r=>{const a=agg[r.t]||(agg[r.t]={got:0,max:0});a.max+=r.d;if(r.ok)a.got+=r.d});
+  T.forEach(t=>{const a=agg[t.id];S.data.topics[t.id]={mastery:Math.round(a.got/a.max*100)}});
+  S.data.missed=S.data.missed.filter(m=>m.k!=="t");
+  S.test.res.forEach(r=>{if(!r.ok)S.data.missed.push({t:r.t,i:r.i,k:"t"})});
+  S.data.tested=true;save();viewDash(true);
+}
+
+/* ---------- Dashboard ---------- */
+function nextLesson(){
+  if(!S.data.done.ethics)return"ethics";
+  const open=T.filter(t=>!S.data.done[t.id]);
+  const pool=open.length?open:T;
+  return pool.slice().sort((a,b)=>S.data.topics[a.id].mastery-S.data.topics[b.id].mastery)[0].id;
+}
+function viewDash(justTested){
+  const m=avg(),nx=TOPIC[nextLesson()],nm=S.data.topics[nx.id].mastery;
+  const sorted=T.slice().sort((a,b)=>S.data.topics[a.id].mastery-S.data.topics[b.id].mastery);
+  const tip=S.langs.map(l=>LANGTIPS[l]).find(Boolean);
+  const hello=S.guest?"Welcome":"Welcome, "+esc(S.user.name||S.user.login);
+  $("#app").innerHTML=`
+  <div class="card"><div class="tag">${hello}</div>
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="big">${m}%</div><div class="muted small">Overall level: <b>${level(m)}</b></div></div>
+    <button class="btn ghost" id="retake">Retake placement test</button></div></div>
+  <div class="card"><div class="tag">Recommended next</div><h2 style="margin-top:4px">${esc(nx.name)}</h2>
+    <p class="muted" style="margin:0 0 12px">${nx.id==="ethics"&&!S.data.done.ethics?"Every learner starts here: the legal and ethical rules come before any technique.":"This is your lowest topic at "+nm+"%, so the lesson starts at the "+(nm<45?"foundations":"deeper")+" level."}</p>
+    <button class="btn" id="nxt">Start lesson</button></div>
+  ${tip?`<div class="card"><div class="tag">Tailored to your GitHub</div><p style="margin:6px 0 0">${esc(tip)}</p>${S.langs.length?`<p class="small muted" style="margin:8px 0 0">Languages found: ${S.langs.slice(0,5).map(esc).join(", ")}</p>`:""}</div>`:""}
+  <div class="card"><h2>Your skills</h2>${sorted.map(t=>{const x=S.data.topics[t.id].mastery;return`<div class="topic"><div><b>${esc(t.name)}</b><div class="small muted">${esc(t.blurb)}</div></div><div class="row"><span class="pill ${S.data.done[t.id]?"done":""}">${S.data.done[t.id]?"Done":level(x)}</span><button class="btn ghost" data-l="${t.id}">Open</button></div><div class="meter" role="img" aria-label="${x}%"><i style="width:${x}%"></i></div></div>`}).join("")}</div>
+  <div class="card"><h2>Review queue</h2><p class="muted" style="margin-top:0">${S.data.missed.length?S.data.missed.length+" question"+(S.data.missed.length>1?"s":"")+" you missed. Answer them right to clear them.":"Nothing to review. Missed questions will collect here."}</p>${S.data.missed.length?`<button class="btn" id="rev">Review now</button>`:""}</div>
+  <div class="card"><h2>Legal places to practise</h2><ul class="small" style="padding-left:20px;margin:0">${LABS.map(l=>`<li><a href="${l[1]}" target="_blank" rel="noopener">${esc(l[0])}</a></li>`).join("")}</ul></div>`;
+  $("#nxt").onclick=()=>viewLesson(nx.id);
+  $("#retake").onclick=viewIntro;
+  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>viewLesson(b.dataset.l));
+  const r=$("#rev");if(r)r.onclick=startReview;
+  if(justTested)window.scrollTo(0,0);
+}
+
+/* ---------- Lessons ---------- */
+function viewLesson(id,lv){
+  const t=TOPIC[id],m=S.data.topics[id].mastery;
+  const idx=lv!==undefined?lv:(m<45?0:1),L=t.lessons[idx];
+  const tip=id==="web"?S.langs.map(l=>LANGTIPS[l]).find(Boolean):null;
+  $("#app").innerHTML=`<p><button class="btn ghost" id="back">Back</button></p>
+  <div class="card lesson"><div class="tag">${esc(t.name)} · ${idx?"Going deeper":"Foundations"}</div>
+    <h2 style="margin:6px 0 12px">${esc(L.title)}</h2>
+    ${L.p.map(x=>`<p>${esc(x)}</p>`).join("")}
+    <h3>Key points</h3><ul>${L.pts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    ${tip?`<div class="note"><b>For your stack:</b> ${esc(tip)}</div>`:""}
+    <div class="lab">${esc(L.lab)}</div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="prac">Take the practice quiz</button><button class="btn ghost" id="sw">${idx?"Show foundations":"Show deeper lesson"}</button></div></div>`;
+  $("#back").onclick=viewDash;
+  $("#sw").onclick=()=>viewLesson(id,idx?0:1);
+  $("#prac").onclick=()=>{S.quiz={t:id,pos:0,ok:0,miss:[]};viewPractice()};
+  window.scrollTo(0,0);
+}
+function viewPractice(){
+  const z=S.quiz,t=TOPIC[z.t];
+  if(z.pos>=t.practice.length)return finishPractice();
+  const q=t.practice[z.pos],order=shuffle(q.o.map((_,i)=>i));
+  $("#app").innerHTML=`<div class="card"><div class="tag">${esc(t.name)} · practice ${z.pos+1} of ${t.practice.length}</div>
+  <div class="prog"><i style="width:${z.pos/t.practice.length*100}%"></i></div>
+  <h3 style="font-size:18px;line-height:1.4">${esc(q.q)}</h3><div id="opts">${optionsHTML(q,order)}</div><div id="fb"></div></div>`;
+  answerable(q,ok=>{if(ok)z.ok++;else z.miss.push(z.pos);z.pos++;viewPractice()});
+}
+function answerable(q,done){
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    const oi=+b.dataset.oi,ok=oi===q.a;
+    document.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.oi===q.a)x.classList.add("right")});
+    if(!ok)b.classList.add("wrong");
+    $("#fb").innerHTML=`<div class="why"><b>${ok?"Correct.":"Not quite."}</b> ${esc(q.why)}</div><p><button class="btn" id="nx">Continue</button></p>`;
+    $("#nx").focus();$("#nx").onclick=()=>done(ok);
+  });
+}
+function finishPractice(){
+  const z=S.quiz,n=TOPIC[z.t].practice.length,pct=Math.round(z.ok/n*100);
+  const rec=S.data.topics[z.t];rec.mastery=Math.round(rec.mastery*.6+pct*.4);
+  S.data.done[z.t]=true;
+  S.data.missed=S.data.missed.filter(m=>!(m.t===z.t));
+  z.miss.forEach(i=>S.data.missed.push({t:z.t,i,k:"p"}));
+  save();
+  $("#app").innerHTML=`<div class="card"><div class="tag">Practice complete</div><div class="big">${z.ok}/${n}</div>
+  <p>${z.ok===n?"Full marks. Your level in this topic went up.":z.ok>=n/2?"Good progress. The questions you missed are in your review queue.":"This topic needs another pass. Re-read the lesson and try again."}</p>
+  <p class="muted small">${esc(TOPIC[z.t].name)} is now at ${rec.mastery}% (${level(rec.mastery)}).</p>
+  <div class="row"><button class="btn" id="d">Back to my plan</button><button class="btn ghost" id="l">Re-read lesson</button></div></div>`;
+  $("#d").onclick=viewDash;$("#l").onclick=()=>viewLesson(z.t);
+}
+
+/* ---------- Review ---------- */
+function startReview(){S.quiz={rev:true,items:shuffle(S.data.missed),pos:0,fixed:0};viewReview()}
+function viewReview(){
+  const z=S.quiz;
+  if(z.pos>=z.items.length){
+    $("#app").innerHTML=`<div class="card"><div class="tag">Review complete</div><div class="big">${z.fixed}/${z.items.length}</div><p>Correct answers clear from your queue.</p><button class="btn" id="d">Back to my plan</button></div>`;
+    $("#d").onclick=viewDash;return;
+  }
+  const it=z.items[z.pos],t=TOPIC[it.t],q=it.k==="t"?t.test[it.i]:t.practice[it.i],order=shuffle(q.o.map((_,i)=>i));
+  $("#app").innerHTML=`<div class="card"><div class="tag">Review ${z.pos+1} of ${z.items.length} · ${esc(t.name)}</div>
+  <div class="prog"><i style="width:${z.pos/z.items.length*100}%"></i></div>
+  <h3 style="font-size:18px;line-height:1.4">${esc(q.q)}</h3><div id="opts">${optionsHTML(q,order)}</div><div id="fb"></div></div>`;
+  answerable(q,ok=>{
+    if(ok){z.fixed++;S.data.missed=S.data.missed.filter(m=>!(m.t===it.t&&m.i===it.i&&m.k===it.k));save()}
+    z.pos++;viewReview();
+  });
+}
+
+viewLogin();
+</script>
+</body>
+</html>
